@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>다회용컵 순환 시스템 '리필로드' 대시보드</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        emerald: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            200: '#bbf7d0',
+                            300: '#86efac',
+                            400: '#4ade80',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                            800: '#166534',
+                            900: '#14532d',
+                            950: '#022c22',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font Import: Pretendard & Inter -->
+    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;750&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        .font-display {
+            font-family: 'Space Grotesk', 'Pretendard', sans-serif;
+        }
+        /* Custom animations */
+        @keyframes spin-slow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 12s linear infinite;
+        }
+    </style>
+    <!-- React UMD -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <!-- Babel on-the-fly Compiler -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Recharts Dependencies -->
+    <script src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+    <script src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div id="root"></div>
+
+    <!-- UI Core Logic and Application Code -->
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell } = window.Recharts;
+
+        // --- Custom Inline Icons for Self-contained Rendering ---
+        const IconRecycle = () => (
+            <svg className="w-6 h-6 animate-spin-slow" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+        );
+
+        const IconAlert = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+        );
+
+        const IconTrendingUp = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+        );
+
+        const IconTrendingDown = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13 17h8m0 0v-8m0 8l-8-8-4 4-6-6" />
+            </svg>
+        );
+
+        const IconCalendar = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+        );
+
+        const IconRefresh = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+        );
+
+        const IconSparkles = ({ className = "w-4 h-4" }) => (
+            <svg className={className} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            </svg>
+        );
+
+        // --- Data Processor Functions (Derived from server.ts) ---
+        const RETURN_BINS = [
+            "중앙도서관", "교육관", "현차관", "엘포관", "백기", "싱싱주스", "대학원 도서관",
+            "노열", "교양관", "국제관", "서관", "미래관 3층", "학생회관", "더베이크"
+        ];
+
+        const ZONE_A_BINS = ["중앙도서관", "교육관", "현차관", "엘포관", "백기", "싱싱주스", "노열"];
+        const ZONE_B_BINS = ["교양관", "국제관", "서관", "미래관 3층", "미래관 B1층", "더베이크"];
+
+        function isBeforeOrEqualMonth(m1, m2) {
+            if (!m1 || !m2) return false;
+            const [y1, mo1] = m1.split('.').map(Number);
+            const [y2, mo2] = m2.split('.').map(Number);
+            if (y1 !== y2) return y1 < y2;
+            return mo1 <= mo2;
+        }
+
+        function getReturnBinsForMonth(month) {
+            const bins = [...RETURN_BINS];
+            if (isBeforeOrEqualMonth(month, "2026.02")) {
+                bins[12] = "미래관 B1층";
+            }
+            return bins;
+        }
+
+        function getTrashBinName(rawBinName, month) {
+            if (rawBinName === "미래관 B1층") {
+                if (isBeforeOrEqualMonth(month, "2026.02")) {
+                    return "미래관 B1층";
+                } else {
+                    return "학생회관";
+                }
+            }
+            return rawBinName;
+        }
+
+        function parseGvizDate(cell) {
+            if (!cell) return null;
+            const val = cell.v;
+            if (!val) {
+                if (cell.f) return parseFormattedDate(cell.f);
+                return null;
+            }
+            if (typeof val === 'string' && val.startsWith('Date(')) {
+                const match = val.match(/Date\((\d+),\s*(\d+),\s*(\d+)/);
+                if (match) {
+                    const year = parseInt(match[1]);
+                    const month = parseInt(match[2]) + 1;
+                    return `${year}.${String(month).padStart(2, '0')}`;
+                }
+            }
+            if (typeof val === 'string') {
+                return parseFormattedDate(val);
+            }
+            if (cell.f) {
+                return parseFormattedDate(cell.f);
+            }
+            return null;
+        }
+
+        function parseFormattedDate(fStr) {
+            const clean = fStr.replace(/\s+/g, '');
+            const match = clean.match(/^(\d{4})[./-](\d{1,2})/);
+            if (match) {
+                const year = match[1];
+                const month = String(parseInt(match[2])).padStart(2, '0');
+                return `${year}.${month}`;
+            }
+            return null;
+        }
+
+        async function fetchSheetJson(sheetName) {
+            const sheetId = "1UXBIw5w_X9jzl70tFpNYvJd9FYiArT1wHCibJg4Kk6I";
+            const url = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?sheet=${encodeURIComponent(sheetName)}&tq=select%20*`;
+            
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("네트워크 연결을 확인해주세요.");
+            const text = await res.text();
+            
+            const jsonStart = text.indexOf('{');
+            const jsonEnd = text.lastIndexOf('}');
+            if (jsonStart !== -1 && jsonEnd !== -1) {
+                const jsonStr = text.substring(jsonStart, jsonEnd + 1);
+                return JSON.parse(jsonStr);
+            }
+            throw new Error(`Failed to extract JSON for sheet: ${sheetName}`);
+        }
+
+        async function fetchAllDashboardData() {
+            // Fetch concurrently
+            const [returnsRaw, trashARaw, trashBRaw, cwRaw] = await Promise.all([
+                fetchSheetJson("다회용컵 반납량"),
+                fetchSheetJson("A구역 쓰레기"),
+                fetchSheetJson("B구역 쓰레기"),
+                fetchSheetJson("반납함 별 컵 반납량, 쓰레기량, 오염률, C/W").catch(() => null)
+            ]);
+
+            const monthsSet = new Set();
+            const returnsByMonthBin = {};
+            const trashByMonthBin = {};
+
+            // 1. Returns Sheet
+            const returnsRows = returnsRaw.table.rows;
+            for (const row of returnsRows) {
+                if (!row || !row.c || !row.c[0]) continue;
+                const dateKey = parseGvizDate(row.c[0]);
+                if (!dateKey) continue;
+                monthsSet.add(dateKey);
+                
+                const binsForMonth = getReturnBinsForMonth(dateKey);
+                if (!returnsByMonthBin[dateKey]) {
+                    returnsByMonthBin[dateKey] = {};
+                    binsForMonth.forEach(b => { returnsByMonthBin[dateKey][b] = 0; });
+                }
+
+                for (let i = 0; i < binsForMonth.length; i++) {
+                    const binName = binsForMonth[i];
+                    const cell = row.c[i + 1];
+                    if (cell && cell.v !== null) {
+                        const val = typeof cell.v === 'number' ? cell.v : parseInt(String(cell.v)) || 0;
+                        returnsByMonthBin[dateKey][binName] += val;
+                    }
+                }
+            }
+
+            // 2. Trash Area A
+            const trashARows = trashARaw.table.rows;
+            for (const row of trashARows) {
+                if (!row || !row.c || !row.c[1]) continue;
+                const dateKey = parseGvizDate(row.c[1]);
+                if (!dateKey) continue;
+                monthsSet.add(dateKey);
+
+                if (!trashByMonthBin[dateKey]) {
+                    trashByMonthBin[dateKey] = {};
+                }
+
+                for (let i = 0; i < ZONE_A_BINS.length; i++) {
+                    const binName = ZONE_A_BINS[i];
+                    const baseIndex = 2 + i * 4;
+                    const cellGen = row.c[baseIndex];
+                    const cellDisp = row.c[baseIndex + 1];
+                    const cellReu = row.c[baseIndex + 2];
+                    const cellTotal = row.c[baseIndex + 3];
+
+                    const general = cellGen && cellGen.v !== null ? (typeof cellGen.v === 'number' ? cellGen.v : parseInt(String(cellGen.v)) || 0) : 0;
+                    const disposable = cellDisp && cellDisp.v !== null ? (typeof cellDisp.v === 'number' ? cellDisp.v : parseInt(String(cellDisp.v)) || 0) : 0;
+                    const reusable = cellReu && cellReu.v !== null ? (typeof cellReu.v === 'number' ? cellReu.v : parseInt(String(cellReu.v)) || 0) : 0;
+                    const total = cellTotal && cellTotal.v !== null ? (typeof cellTotal.v === 'number' ? cellTotal.v : parseInt(String(cellTotal.v)) || 0) : (general + disposable + reusable);
+
+                    if (!trashByMonthBin[dateKey][binName]) {
+                        trashByMonthBin[dateKey][binName] = { general: 0, disposable: 0, reusable: 0, total: 0 };
+                    }
+                    trashByMonthBin[dateKey][binName].general += general;
+                    trashByMonthBin[dateKey][binName].disposable += disposable;
+                    trashByMonthBin[dateKey][binName].reusable += reusable;
+                    trashByMonthBin[dateKey][binName].total += total;
+                }
+            }
+
+            // 3. Trash Area B
+            const trashBRows = trashBRaw.table.rows;
+            for (const row of trashBRows) {
+                if (!row || !row.c || !row.c[1]) continue;
+                const dateKey = parseGvizDate(row.c[1]);
+                if (!dateKey) continue;
+                monthsSet.add(dateKey);
+
+                if (!trashByMonthBin[dateKey]) {
+                    trashByMonthBin[dateKey] = {};
+                }
+
+                for (let i = 0; i < ZONE_B_BINS.length; i++) {
+                    const rawBinName = ZONE_B_BINS[i];
+                    const binName = getTrashBinName(rawBinName, dateKey);
+                    const baseIndex = 2 + i * 4;
+                    const cellGen = row.c[baseIndex];
+                    const cellDisp = row.c[baseIndex + 1];
+                    const cellReu = row.c[baseIndex + 2];
+                    const cellTotal = row.c[baseIndex + 3];
+
+                    const general = cellGen && cellGen.v !== null ? (typeof cellGen.v === 'number' ? cellGen.v : parseInt(String(cellGen.v)) || 0) : 0;
+                    const disposable = cellDisp && cellDisp.v !== null ? (typeof cellDisp.v === 'number' ? cellDisp.v : parseInt(String(cellDisp.v)) || 0) : 0;
+                    const reusable = cellReu && cellReu.v !== null ? (typeof cellReu.v === 'number' ? cellReu.v : parseInt(String(cellReu.v)) || 0) : 0;
+                    const total = cellTotal && cellTotal.v !== null ? (typeof cellTotal.v === 'number' ? cellTotal.v : parseInt(String(cellTotal.v)) || 0) : (general + disposable + reusable);
+
+                    if (!trashByMonthBin[dateKey][binName]) {
+                        trashByMonthBin[dateKey][binName] = { general: 0, disposable: 0, reusable: 0, total: 0 };
+                    }
+                    trashByMonthBin[dateKey][binName].general += general;
+                    trashByMonthBin[dateKey][binName].disposable += disposable;
+                    trashByMonthBin[dateKey][binName].reusable += reusable;
+                    trashByMonthBin[dateKey][binName].total += total;
+                }
+            }
+
+            const months = Array.from(monthsSet).sort();
+            const latestMonth = months[months.length - 1] || "";
+
+            const monthlyTrends = months.map(m => {
+                const binReturns = returnsByMonthBin[m] || {};
+                const totalReturns = Object.values(binReturns).reduce((sum, count) => sum + count, 0);
+                return { date: m, totalReturns };
+            });
+
+            months.forEach(m => {
+                const binsForMonth = getReturnBinsForMonth(m);
+                if (!returnsByMonthBin[m]) {
+                    returnsByMonthBin[m] = {};
+                    binsForMonth.forEach(b => { returnsByMonthBin[m][b] = 0; });
+                }
+                if (!trashByMonthBin[m]) {
+                    trashByMonthBin[m] = {};
+                }
+                binsForMonth.forEach(b => {
+                    if (!trashByMonthBin[m][b]) {
+                        trashByMonthBin[m][b] = { general: 0, disposable: 0, reusable: 0, total: 0 };
+                    }
+                });
+            });
+
+            const cwPollutionData = {};
+            if (cwRaw && cwRaw.table && cwRaw.table.rows) {
+                let currentCwMonth = "2025.09";
+                const col2Label = cwRaw.table.cols[2]?.label || "";
+                const colMatch = col2Label.match(/(\d+)월/);
+                if (colMatch) {
+                    const monthNum = String(colMatch[1]).padStart(2, '0');
+                    const matchedMonth = Array.from(monthsSet).find(m => m.endsWith(`.${monthNum}`));
+                    currentCwMonth = matchedMonth || `2025.${monthNum}`;
+                }
+
+                for (const row of cwRaw.table.rows) {
+                    if (!row || !row.c) continue;
+
+                    const cell2Val = row.c[2]?.v;
+                    if (cell2Val && typeof cell2Val === 'string' && cell2Val.includes("월")) {
+                        const mMatch = cell2Val.match(/(\d+)월/);
+                        if (mMatch) {
+                            const monthNum = String(mMatch[1]).padStart(2, '0');
+                            const matchedMonth = Array.from(monthsSet).find(m => m.endsWith(`.${monthNum}`));
+                            currentCwMonth = matchedMonth || `2025.${monthNum}`;
+                            continue;
+                        }
+                    }
+
+                    const binCell = row.c[3];
+                    if (!binCell || !binCell.v) continue;
+                    const rawBinName = String(binCell.v).trim();
+                    
+                    const binsForMonth = getReturnBinsForMonth(currentCwMonth);
+                    const matchedBinName = binsForMonth.find(b => rawBinName.includes(b)) || 
+                        (rawBinName === "미래관 B1층" ? (binsForMonth.includes("미래관 B1층") ? "미래관 B1층" : "학생회관") : null);
+                    
+                    if (!matchedBinName) continue;
+
+                    const cups = row.c[4] && row.c[4].v !== null ? Number(row.c[4].v) : 0;
+                    const waste = row.c[5] && row.c[5].v !== null ? Number(row.c[5].v) : 0;
+                    const rateVal = row.c[6] && row.c[6].v !== null ? Number(row.c[6].v) : 0;
+                    const ratePct = parseFloat((rateVal * 100).toFixed(2));
+                    const wcRatioVal = row.c[7] && row.c[7].v !== null ? Number(row.c[7].v) : (cups > 0 ? parseFloat((waste / cups).toFixed(2)) : 0);
+
+                    if (!cwPollutionData[currentCwMonth]) {
+                        cwPollutionData[currentCwMonth] = [];
+                    }
+
+                    cwPollutionData[currentCwMonth].push({
+                        binName: matchedBinName,
+                        generalTrash: waste,
+                        disposableCups: 0,
+                        reusableCups: cups,
+                        totalTrash: cups + waste,
+                        contaminationRate: ratePct,
+                        wcRatio: wcRatioVal
+                    });
+                }
+            }
+
+            const monthlyPollution = {};
+            const overallPollutionTotals = {};
+
+            months.forEach(m => {
+                const binsForMonth = getReturnBinsForMonth(m);
+                const pList = [];
+                
+                binsForMonth.forEach(b => {
+                    // Trash count (W) = total from "A구역 쓰레기" & "B구역 쓰레기" for that month (general trash + disposable cups + reusable cups in waste bin)
+                    const trashObj = trashByMonthBin[m]?.[b] || { general: 0, disposable: 0, reusable: 0, total: 0 };
+                    const trashCount = trashObj.total; // representing total trash items inside the bin
+
+                    // Cup count (C) = returns count from "다회용컵 반납량" sheet for that month
+                    const returnsCount = returnsByMonthBin[m]?.[b] || 0;
+
+                    // Cumulative overall totals
+                    if (!overallPollutionTotals[b]) {
+                        overallPollutionTotals[b] = { waste: 0, cups: 0 };
+                    }
+                    overallPollutionTotals[b].waste += trashCount;
+                    overallPollutionTotals[b].cups += returnsCount;
+
+                    // Calculate rate (0 % to 100 %) and C/W ratio
+                    const rate = (returnsCount + trashCount) > 0 ? (trashCount / (returnsCount + trashCount)) * 100 : 0;
+                    const wcRatio = returnsCount > 0 ? trashCount / returnsCount : 0;
+
+                    pList.push({
+                        binName: b,
+                        generalTrash: trashCount,
+                        disposableCups: trashObj.disposable,
+                        reusableCups: returnsCount,
+                        totalTrash: returnsCount + trashCount,
+                        contaminationRate: parseFloat(rate.toFixed(2)),
+                        wcRatio: parseFloat(wcRatio.toFixed(2))
+                    });
+                });
+                
+                monthlyPollution[m] = pList;
+            });
+
+            const allEverBins = Array.from(new Set(months.flatMap(m => getReturnBinsForMonth(m))));
+            const overallPollution = allEverBins.map(b => {
+                const totals = overallPollutionTotals[b] || { waste: 0, cups: 0 };
+                const rate = (totals.cups + totals.waste) > 0 ? (totals.waste / (totals.cups + totals.waste)) * 100 : 0;
+                const wcRatio = totals.cups > 0 ? totals.waste / totals.cups : 0;
+
+                return {
+                    binName: b,
+                    generalTrash: totals.waste,
+                    disposableCups: 0,
+                    reusableCups: totals.cups,
+                    totalTrash: totals.cups + totals.waste,
+                    contaminationRate: parseFloat(rate.toFixed(2)),
+                    wcRatio: parseFloat(wcRatio.toFixed(2))
+                };
+            });
+
+            return {
+                months,
+                latestMonth,
+                monthlyTrends,
+                monthlyBinReturns: returnsByMonthBin,
+                monthlyPollution,
+                overallPollution,
+                lastUpdated: new Date().toISOString()
+            };
+        }
+
+        // Custom Tooltip component for Recharts trend chart
+        const CustomTrendTooltip = ({ active, payload }) => {
+            if (active && payload && payload.length) {
+                const data = payload[0].payload;
+                return (
+                    <div className="bg-slate-950 text-white p-3.5 rounded-xl border border-slate-800 shadow-xl text-xs space-y-1">
+                        <p className="font-bold text-slate-300">{data.name}</p>
+                        <p className="text-emerald-400 font-bold">
+                            총 반납량: <span className="font-mono text-sm">{data["총 반납량"].toLocaleString()}개</span>
+                        </p>
+                        <p className="text-slate-400 font-medium pt-1.5 border-t border-slate-800 mt-1 flex items-center gap-1">
+                            <span>전월 대비 증감:</span>
+                            <span className={`font-semibold ${data.changeRaw >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                                {data["전월 대비 증감"]}
+                            </span>
+                        </p>
+                    </div>
+                );
+            }
+            return null;
+        };
+
+        // Custom Tooltip component for Recharts bin chart
+        const CustomBinTooltip = ({ active, payload }) => {
+            if (active && payload && payload.length) {
+                const data = payload[0].payload;
+                return (
+                    <div className="bg-slate-950 text-white p-3.5 rounded-xl border border-slate-800 shadow-xl text-xs space-y-1">
+                        <p className="font-bold text-slate-300">{data.name}</p>
+                        <p className="text-emerald-400 font-bold">
+                            반납 수거량: <span className="font-mono text-sm">{data["반납 수거량"].toLocaleString()}개</span>
+                        </p>
+                    </div>
+                );
+            }
+            return null;
+        };
+
+
+        // --- MAIN APP COMPONENT ---
+        function App() {
+            const [data, setData] = useState(null);
+            const [selectedMonth, setSelectedMonth] = useState("");
+            const [loading, setLoading] = useState(true);
+            const [refreshing, setRefreshing] = useState(false);
+            const [error, setError] = useState(null);
+
+            const loadData = async (isManual = false) => {
+                try {
+                    if (isManual) setRefreshing(true);
+                    else setLoading(true);
+                    setError(null);
+
+                    const dashboardConfig = await fetchAllDashboardData();
+                    setData(dashboardConfig);
+                    setSelectedMonth(dashboardConfig.latestMonth);
+                } catch (err) {
+                    console.error("데이터 연동 실패:", err);
+                    setError("스프레드시트에서 데이터를 실시간으로 가져오지 못했습니다. 드라이브 시트가 공개 상태인지 확인해주세요.");
+                } finally {
+                    setLoading(false);
+                    setRefreshing(false);
+                }
+            };
+
+            useEffect(() => {
+                loadData();
+            }, []);
+
+            if (loading) {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 text-slate-800">
+                        <div className="relative flex items-center justify-center">
+                            <div className="w-16 h-16 border-4 border-emerald-200 border-t-emerald-600 rounded-full animate-spin"></div>
+                            <div className="absolute text-emerald-600">
+                                <IconRecycle />
+                            </div>
+                        </div>
+                        <h3 className="mt-6 text-lg font-medium tracking-tight">다회용컵 순환 시스템 '리필로드' 대시보드 로딩 중...</h3>
+                        <p className="mt-2 text-sm text-slate-400">구글 드라이브 스프레드시트에서 실시간 라이브 데이터를 파싱하고 있습니다.</p>
+                    </div>
+                );
+            }
+
+            if (error || !data) {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-screen bg-slate-50 text-slate-800 p-6">
+                        <div className="max-w-md w-full bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center">
+                            <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-red-100 text-red-650 mb-4 text-red-600">
+                                <IconAlert className="w-6 h-6" />
+                            </div>
+                            <h3 className="text-xl font-bold text-slate-900 leading-tight">실시간 데이터 연동 실패</h3>
+                            <p className="mt-3 text-slate-600 text-sm leading-relaxed">{error}</p>
+                            <button 
+                                onClick={() => loadData()}
+                                className="mt-6 w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-sm transition-colors cursor-pointer"
+                            >
+                                대시보드 새로고침
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            // Calculation Logic
+            const currentMonthReturns = data.monthlyBinReturns[selectedMonth] || {};
+            const totalReturnsSelectedMonth = Object.values(currentMonthReturns).reduce((sum, val) => sum + Number(val), 0);
+            
+            const totalReturnsOverall = data.monthlyTrends.reduce((sum, item) => sum + Number(item.totalReturns), 0);
+            const overallCarbonReductionG = totalReturnsOverall * 33;
+            const overallCarbonReductionKg = overallCarbonReductionG / 1000;
+
+            const selectedMonthIdx = data.months.indexOf(selectedMonth);
+            let previousMonthStr = "";
+            let percentDiff = 0;
+            let isTrendUp = true;
+            let hasDiff = false;
+
+            if (selectedMonthIdx > 0) {
+                previousMonthStr = data.months[selectedMonthIdx - 1];
+                const prevReturnsRecord = data.monthlyBinReturns[previousMonthStr] || {};
+                const prevMonthTotal = Object.values(prevReturnsRecord).reduce((sum, val) => sum + Number(val), 0);
+                
+                if (prevMonthTotal > 0) {
+                    hasDiff = true;
+                    const diffVal = totalReturnsSelectedMonth - prevMonthTotal;
+                    percentDiff = parseFloat(((Math.abs(diffVal) / prevMonthTotal) * 100).toFixed(1));
+                    isTrendUp = diffVal >= 0;
+                }
+            }
+
+            const pollutionDetailList = data.monthlyPollution[selectedMonth] || [];
+
+            const latestMonthBinReturnsList = Object.entries(currentMonthReturns).map(([binName, count]) => ({
+                binName,
+                count: Number(count)
+            }));
+
+            const sortedReturns = [...latestMonthBinReturnsList].sort((a,b) => b.count - a.count);
+            const topReturns = sortedReturns.slice(0, 3);
+            const bottomReturns = [...sortedReturns].reverse().slice(0, 3);
+
+            const trackedPollutionList = pollutionDetailList.filter(p => Number(p.totalTrash) > 0);
+
+            const topContaminated = [...trackedPollutionList]
+                .sort((a,b) => Number(b.contaminationRate) - Number(a.contaminationRate))
+                .slice(0, 3);
+
+            const topWcRatio = [...trackedPollutionList]
+                .sort((a,b) => Number(b.wcRatio) - Number(a.wcRatio))
+                .slice(0, 3);
+
+            const trendChartData = data.monthlyTrends.map((item, index) => {
+                const yr = item.date.split('.')[0].substring(2);
+                const mo = parseInt(item.date.split('.')[1]);
+                
+                let pctChangeStr = "";
+                let changeRaw = 0;
+                if (index > 0) {
+                    const prevTotal = Number(data.monthlyTrends[index - 1].totalReturns);
+                    const currTotal = Number(item.totalReturns);
+                    if (prevTotal > 0) {
+                        changeRaw = currTotal - prevTotal;
+                        const pctAbs = Math.abs((changeRaw / prevTotal) * 100).toFixed(1);
+                        pctChangeStr = changeRaw >= 0 ? `+${pctAbs}% 증가` : `-${pctAbs}% 감소`;
+                    }
+                } else {
+                    pctChangeStr = "첫 기록 월";
+                }
+
+                return {
+                    name: `${yr}년 ${mo}월`,
+                    rawValue: item.date,
+                    "총 반납량": Number(item.totalReturns),
+                    "전월 대비 증감": pctChangeStr,
+                    changeRaw: changeRaw
+                };
+            });
+
+            const binChartData = latestMonthBinReturnsList.map(item => ({
+                name: item.binName,
+                "반납 수거량": Number(item.count)
+            })).sort((a,b) => b["반납 수거량"] - a["반납 수거량"]);
+
+            const formattedMonthLabel = (monthStr) => {
+                if (monthStr === "All") return "전체 기간";
+                const parts = monthStr.split(".");
+                return `${parts[0]}년 ${parseInt(parts[1])}월`;
+            };
+
+            return (
+                <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased flex flex-col justify-between">
+                    
+                    {/* Header Block */}
+                    <header className="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40 w-full px-4">
+                        <div className="max-w-6xl mx-auto w-full py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 bg-emerald-600 rounded-lg flex items-center justify-center text-white shadow-md">
+                                    <IconRecycle />
+                                </div>
+                                <div>
+                                    <h1 className="text-xl font-bold tracking-tight text-slate-800 flex items-center gap-2">
+                                        다회용컵 순환 시스템 '리필로드' 대시보드
+                                        <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100">
+                                            실시간 데이터
+                                        </span>
+                                    </h1>
+                                    <p className="text-xs text-slate-500 mt-0.5">
+                                        데이터 기준: {formattedMonthLabel(selectedMonth)} 실시간 무필터 분석
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center flex-wrap gap-2.5">
+                                <button
+                                    onClick={() => loadData(true)}
+                                    disabled={refreshing}
+                                    className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-400 text-white rounded-md text-sm font-semibold transition-all cursor-pointer shadow-sm"
+                                >
+                                    <IconRefresh className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+                                    <span>{refreshing ? '지연 대기 중...' : '스프레드시트 새로고침'}</span>
+                                </button>
+                            </div>
+                        </div>
+                    </header>
+
+                    {/* Main Container */}
+                    <main className="max-w-6xl mx-auto w-full p-6 space-y-6">
+
+                        {/* ==================== PANEL 1: Cumulative & Trends ==================== */}
+                        <section className="bg-emerald-50/15 p-5 rounded-2xl border-2 border-emerald-500/20 shadow-sm space-y-5">
+                            <div className="flex items-center justify-between border-b border-emerald-500/10 pb-3">
+                                <h2 className="text-base font-extrabold text-emerald-800 flex items-center gap-2">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                                    누적 / 월 별 사용량 추이
+                                </h2>
+                                <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 border border-emerald-100 rounded-full tracking-wider uppercase font-mono">
+                                    Cumulative & monthly trend
+                                </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {/* Cumulative Returns Card */}
+                                <div className="bg-emerald-950 p-5 rounded-xl border border-emerald-900 shadow-md flex flex-col justify-between text-white relative overflow-hidden group">
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-900/40 rounded-full translate-x-12 -translate-y-12 transition-transform duration-500 group-hover:scale-110" />
+                                    <div className="relative z-10">
+                                        <span className="text-[10px] font-bold text-emerald-200 bg-emerald-900 px-2.5 py-1 border border-emerald-800 rounded-full uppercase tracking-wider">
+                                            Cumulative Vol
+                                        </span>
+                                        <p className="text-xs font-semibold text-emerald-200 mt-4 uppercase tracking-wider">전체 누적 반납 수거량</p>
+                                        <h3 className="text-4xl font-extrabold text-[#34d399] tracking-tight mt-2.5">
+                                            {totalReturnsOverall.toLocaleString()}<span className="text-sm font-medium text-emerald-200 ml-1.5">개</span>
+                                        </h3>
+                                    </div>
+                                    <p className="text-[11px] text-emerald-100/80 relative z-10 pt-4 border-t border-emerald-800/60 mt-4">
+                                        25년 9월부터 현재까지 다회용컵 사용량
+                                    </p>
+                                </div>
+
+                                {/* Carbon Save Card */}
+                                <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between relative overflow-hidden group">
+                                    <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50/50 rounded-full translate-x-12 -translate-y-12 transition-transform duration-500 group-hover:scale-110" />
+                                    <div className="relative z-10">
+                                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 border border-emerald-100 rounded-full uppercase tracking-wider">
+                                            Carbon Save
+                                        </span>
+                                        <p className="text-xs font-semibold text-slate-500 mt-4 uppercase tracking-wider">누적 탄소 감축량 (CO₂-eq)</p>
+                                        <h3 className="text-3xl font-extrabold text-slate-800 tracking-tight mt-2.5">
+                                            {overallCarbonReductionKg.toLocaleString(undefined, { maximumFractionDigits: 1 })}<span className="text-sm font-medium text-slate-400 ml-1.5">kg CO₂-eq</span>
+                                        </h3>
+                                    </div>
+                                    <p className="text-[11px] text-slate-400 relative z-10 pt-4 border-t border-slate-100 mt-4 flex items-center gap-1.5">
+                                        <IconSparkles className="w-3.5 h-3.5 text-emerald-500 animate-pulse" />
+                                        <span>컵 1개당 <strong>33 gCO₂-eq</strong> 탄소 저감 효과 가산</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Recharts Bar Chart */}
+                            <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col min-h-[330px]">
+                                <div className="flex items-center justify-between mb-2">
+                                    <div>
+                                        <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                            <div className="w-1.5 h-4 bg-emerald-500 rounded-full"></div>
+                                            월 별 다회용컵 총 사용량 추이
+                                        </h3>
+                                        <p className="text-[11px] text-slate-400 mt-1">
+                                            * 막대에 마우스 오버 시 전월 대비 증감(%) 정보를 제공합니다.
+                                        </p>
+                                    </div>
+                                    <span className="p-1 px-2.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 rounded border border-emerald-100 uppercase font-mono">
+                                        Overall Trend Chart
+                                    </span>
+                                </div>
+                                
+                                <div className="flex-1 w-full h-[220px] mt-2">
+                                    <ResponsiveContainer width="100%" height={220}>
+                                        <BarChart data={trendChartData} margin={{ top: 10, right: 10, left: -25, bottom: 5 }}>
+                                            <defs>
+                                                <linearGradient id="polishedGradient" x1="0" y1="0" x2="0" y2="1">
+                                                    <stop offset="0%" stopColor="#059669" stopOpacity={0.88} />
+                                                    <stop offset="100%" stopColor="#10b981" stopOpacity={0.3} />
+                                                </linearGradient>
+                                            </defs>
+                                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                                            <XAxis 
+                                                dataKey="name" 
+                                                tick={{ fill: '#64748b', fontSize: 11 }} 
+                                                axisLine={{ stroke: '#e2e8f0' }} 
+                                                tickLine={false}
+                                            />
+                                            <YAxis 
+                                                tick={{ fill: '#64748b', fontSize: 11 }}
+                                                axisLine={false}
+                                                tickLine={false}
+                                            />
+                                            <Tooltip content={<CustomTrendTooltip />} cursor={{ fill: 'rgba(16, 185, 129, 0.05)' }} />
+                                            <Bar 
+                                                dataKey="총 반납량" 
+                                                fill="url(#polishedGradient)" 
+                                                radius={[4, 4, 0, 0]}
+                                            >
+                                                {trendChartData.map((entry) => (
+                                                    <Cell 
+                                                        key={`cell-${entry.rawValue}`}
+                                                        stroke={entry.rawValue === selectedMonth ? '#047857' : 'transparent'}
+                                                        strokeWidth={2}
+                                                        cursor="pointer"
+                                                    />
+                                                ))}
+                                            </Bar>
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            </div>
+                        </section>
+
+                        {/* ==================== PANEL 2: Monthly Search & Monitoring ==================== */}
+                        <section className="bg-slate-50/30 p-5 rounded-2xl border-2 border-slate-200 shadow-sm space-y-5">
+                            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                                <h2 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                                    월간 상세 검색 및 실태 조회 모니터링
+                                </h2>
+                                <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 border border-slate-200 rounded-full tracking-wider uppercase font-mono">
+                                    Monthly search & query
+                                </span>
+                            </div>
+
+                            {/* Period Selection Selector */}
+                            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-2">
+                                        <IconCalendar className="w-4 h-4 text-slate-500" /> 조회 기간 선택
+                                    </span>
+                                    <div className="bg-slate-100 p-1 rounded-lg flex flex-wrap gap-1">
+                                        {data.months.map((month) => (
+                                            <button
+                                                key={month}
+                                                type="button"
+                                                onClick={() => setSelectedMonth(month)}
+                                                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-all cursor-pointer ${
+                                                    selectedMonth === month
+                                                        ? "bg-white text-emerald-700 shadow-xs font-bold"
+                                                        : "text-slate-600 hover:text-slate-900"
+                                                }`}
+                                            >
+                                                {formattedMonthLabel(month)}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                                
+                                {/* Inner Left: Distribution Trends & High/Low (8/12) */}
+                                <div className="lg:col-span-8 flex flex-col gap-5">
+                                    
+                                    {/* Monthly Total Volume Stats */}
+                                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex items-center justify-between">
+                                        <div>
+                                            <span className="text-[10px] font-bold text-slate-400 bg-slate-100 px-2 py-1 rounded">Monthly Total</span>
+                                            <p className="text-xs font-semibold text-slate-500 mt-2.5 uppercase tracking-wider">월간 총 반납 수거량 ({formattedMonthLabel(selectedMonth)})</p>
+                                            <p className="text-3xl font-extrabold text-slate-800 mt-1">
+                                                {totalReturnsSelectedMonth.toLocaleString()}<span className="text-sm font-normal text-slate-400 ml-1">개</span>
+                                            </p>
+                                        </div>
+                                        <div className="text-right">
+                                            {hasDiff ? (
+                                                <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                                                    isTrendUp ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'
+                                                }`}>
+                                                    {isTrendUp ? <IconTrendingUp /> : <IconTrendingDown />}
+                                                    <span>전월 대비 {isTrendUp ? `+${percentDiff}%` : `-${percentDiff}%`} {isTrendUp ? "증가" : "감소"}</span>
+                                                </div>
+                                            ) : (
+                                                <span className="text-xs font-semibold text-slate-400 italic bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200/50">
+                                                    전월 데이터 없음
+                                                </span>
+                                            )}
+                                            <p className="text-[10px] text-slate-400 mt-2">
+                                                최다 반납지역: <strong className="text-slate-600 font-bold">{topReturns[0] ? topReturns[0].binName : "기록 없음"}</strong>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Distribution Bar Chart */}
+                                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col min-h-[310px]">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div>
+                                                <h3 className="text-sm font-bold text-slate-700 flex items-center gap-2">
+                                                    <div className="w-1.5 h-4 bg-emerald-500 rounded-full"></div>
+                                                    수거장소별 반납분포 ({formattedMonthLabel(selectedMonth)})
+                                                </h3>
+                                                <p className="text-[11px] text-slate-400 mt-1">
+                                                    *항목에 마우스 오버시 정확한 사용량 정보를 제공합니다.
+                                                </p>
+                                            </div>
+                                            <span className="text-[10px] font-bold text-slate-650 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded font-mono">
+                                                14 Bins Active
+                                            </span>
+                                        </div>
+                                        
+                                        <div className="w-full h-[190px] mt-2">
+                                            <ResponsiveContainer width="100%" height={190}>
+                                                <BarChart data={binChartData} margin={{ top: 10, right: 10, left: -25, bottom: 5 }}>
+                                                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                                                    <XAxis 
+                                                        dataKey="name" 
+                                                        tick={{ fill: '#475569', fontSize: 9 }}
+                                                        axisLine={{ stroke: '#e2e8f0' }}
+                                                        tickLine={false}
+                                                    />
+                                                    <YAxis tick={{ fill: '#64748b', fontSize: 10 }} axisLine={false} tickLine={false} />
+                                                    <Tooltip content={<CustomBinTooltip />} cursor={{ fill: 'rgba(16, 185, 129, 0.05)' }} />
+                                                    <Bar dataKey="반납 수거량" fill="#10b981" radius={[3, 3, 0, 0]}>
+                                                        {binChartData.map((entry, index) => {
+                                                            const isTop = index < 3;
+                                                            return <Cell key={`cell-bin-${entry.name}`} fill={isTop ? "#059669" : "#94a3b8"} />;
+                                                        })}
+                                                    </Bar>
+                                                </BarChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                        
+                                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-[10px] text-slate-400 mt-3 pt-3 border-t border-slate-150 font-medium">
+                                            <div />
+                                            <div className="flex gap-4">
+                                                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-[#059669] rounded-sm" /> 상위 3개 지역</span>
+                                                <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 bg-[#94a3b8] rounded-sm" /> 일반 구역</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* High vs Low Margin Gap */}
+                                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs">
+                                        <h4 className="text-xs font-bold text-slate-600 mb-3 flex items-center gap-2">
+                                            <IconSparkles className="w-4 h-4 text-emerald-500" />
+                                            반납함 별 사용량 비교
+                                        </h4>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="space-y-2 bg-emerald-50/15 rounded-xl p-3.5">
+                                                <p className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider flex items-center gap-1">🥇 최다 반납함 (TOP 3)</p>
+                                                {topReturns.map((item, idx) => (
+                                                    <div key={item.binName} className="flex items-center justify-between text-xs bg-white p-3 rounded-lg border border-slate-900 shadow-2xs hover:shadow-xs transition-shadow">
+                                                        <span className="text-slate-700 font-medium">{idx + 1}. {item.binName}</span>
+                                                        <span className="font-mono font-bold text-emerald-700">{item.count.toLocaleString()}개</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                            <div className="space-y-2 bg-slate-50/40 rounded-xl p-3.5">
+                                                <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1">💤 최소 반납함 (BOTTOM 3)</p>
+                                                {bottomReturns.map((item, idx) => (
+                                                    <div key={item.binName} className="flex items-center justify-between text-xs bg-white p-3 rounded-lg border border-slate-900 shadow-2xs hover:shadow-xs transition-shadow">
+                                                        <span className="text-slate-600 font-medium">{idx + 1}. {item.binName}</span>
+                                                        <span className="font-mono font-semibold text-slate-600">{item.count.toLocaleString()}개</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                                {/* Inner Right: Contamination Monitoring Card (4/12) */}
+                                <div className="lg:col-span-4 flex flex-col gap-5">
+                                    
+                                    <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-xs flex flex-col gap-4">
+                                        <div>
+                                            <h3 className="text-sm font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+                                                <IconAlert className="w-4 h-4 text-rose-500" />
+                                                월간 반납함 오염 관리
+                                            </h3>
+                                            <p className="text-[11px] text-slate-400 leading-normal mb-1">
+                                                반납함의 오염률과 컵 1개 당 혼입된 쓰레기량을 추적하여 특별 모니터링 대상 선정
+                                            </p>
+                                            <p className="text-[10px] text-slate-400 mb-3 block">
+                                                *항목에 마우스 오버 시 자세한 계산 정보를 제공합니다.
+                                             </p>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-5 flex-1">
+                                            
+                                            {/* Left sub-column: Contamination rate TOP 3 */}
+                                            <div className="space-y-2.5">
+                                                <div className="flex items-center justify-between border-b border-rose-100 pb-1.5">
+                                                    <span className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 border border-rose-100 rounded">
+                                                        오염률 TOP 3
+                                                    </span>
+                                                </div>
+                                                
+                                                <div className="space-y-2">
+                                                    {topContaminated.length > 0 ? (
+                                                        topContaminated.map((item, idx) => (
+                                                            <div key={`g-top-${item.binName}`} className="group relative flex items-center gap-2.5 p-2 rounded-lg bg-rose-50/30 border border-rose-100/50 text-xs cursor-help hover:bg-rose-50 transition-colors">
+                                                                <div className="w-5 h-5 rounded bg-rose-600 text-white font-bold flex items-center justify-center text-[10px] shrink-0">
+                                                                    {idx + 1}
+                                                                </div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <p className="font-semibold text-slate-800 text-[11px] truncate">{item.binName}</p>
+                                                                </div>
+                                                                <span className="text-rose-600 font-extrabold font-mono text-[11px] shrink-0">{item.contaminationRate}%</span>
+
+                                                                {/* Hover Tooltip (G열 Calculation based on E and F) */}
+                                                                <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-3 bg-slate-900 text-white text-[11px] rounded-lg shadow-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                                                    <p className="font-bold border-b border-slate-700 pb-1 mb-1.5 text-center text-rose-300">{item.binName} 상세 오염률</p>
+                                                                    <div className="space-y-1">
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-400">· 다회용컵:</span>
+                                                                            <span className="font-semibold font-mono">{item.reusableCups.toLocaleString()}개</span>
+                                                                        </div>
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-400">· 쓰레기량:</span>
+                                                                            <span className="font-semibold font-mono">{item.generalTrash.toLocaleString()}개</span>
+                                                                        </div>
+                                                                        <div className="pt-1.5 mt-1 border-t border-slate-800/50 font-mono text-center text-rose-200 text-[10px]">
+                                                                            계산: {item.generalTrash} ÷ ({item.reusableCups} + {item.generalTrash}) = {item.contaminationRate}%
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900"></div>
+                                                                </div>
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <p className="text-[11px] text-slate-400 italic py-2 text-center">측정 데이터 없음</p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            {/* Right sub-column: WC ratio TOP 3 */}
+                                            <div className="space-y-2.5">
+                                                <div className="flex items-center justify-between border-b border-amber-100 pb-1.5">
+                                                    <span className="text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 border border-amber-100 rounded">
+                                                        컵 1개당 쓰레기량 TOP 3
+                                                    </span>
+                                                </div>
+                                                
+                                                <div className="space-y-2">
+                                                    {topWcRatio.length > 0 ? (
+                                                        topWcRatio.map((item, idx) => (
+                                                            <div key={`h-top-${item.binName}`} className="group relative flex items-center gap-2.5 p-2 rounded-lg bg-amber-50/30 border border-amber-100/50 text-xs cursor-help hover:bg-amber-50 transition-colors">
+                                                                <div className="w-5 h-5 rounded bg-amber-500 text-white font-bold flex items-center justify-center text-[10px] shrink-0">
+                                                                    {idx + 1}
+                                                                </div>
+                                                                <div className="flex-1 min-w-0">
+                                                                    <p className="font-semibold text-slate-800 text-[11px] truncate">{item.binName}</p>
+                                                                </div>
+                                                                <span className="text-amber-600 font-extrabold font-mono text-[11px] shrink-0">{item.wcRatio}개</span>
+
+                                                                {/* Hover Tooltip (H열 Calculation based on E and F) */}
+                                                                <div className="absolute z-50 bottom-full left-1/2 -translate-x-1/2 mb-2 w-60 p-3 bg-slate-900 text-white text-[11px] rounded-lg shadow-md opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity duration-200 pointer-events-none">
+                                                                    <p className="font-bold border-b border-slate-700 pb-1 mb-1.5 text-center text-amber-300">{item.binName} 상세 쓰레기 수/컵 수</p>
+                                                                    <div className="space-y-1">
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-400">· 다회용컵:</span>
+                                                                            <span className="font-semibold font-mono">{item.reusableCups.toLocaleString()}개</span>
+                                                                        </div>
+                                                                        <div className="flex justify-between">
+                                                                            <span className="text-slate-400">· 쓰레기량:</span>
+                                                                            <span className="font-semibold font-mono">{item.generalTrash.toLocaleString()}개</span>
+                                                                        </div>
+                                                                        <div className="pt-1.5 mt-1 border-t border-slate-800/50 font-mono text-center text-amber-200 text-[10px]">
+                                                                            계산: {item.generalTrash} ÷ {item.reusableCups} = {item.wcRatio}개
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="absolute top-full left-1/2 -translate-x-1/2 -mt-1 border-4 border-transparent border-t-slate-900"></div>
+                                                                </div>
+                                                            </div>
+                                                        ))
+                                                    ) : (
+                                                        <p className="text-[11px] text-slate-400 italic py-2 text-center">측정 데이터 없음</p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <div className="mt-4 pt-3 border-t border-slate-150 text-[10px] text-slate-400 space-y-1.5 leading-normal">
+                                            <div>
+                                                <span className="font-bold text-slate-500">· 오염률:</span> 쓰레기 수 ÷ (컵 수 + 쓰레기 수)
+                                                <span className="text-rose-600 block pl-2 font-medium">* 컵 개수가 적은 반납함도 오염률이 높게 나올 수 있음</span>
+                                            </div>
+                                            <div>
+                                                <span className="font-bold text-slate-500">· 컵 1개당 쓰레기량:</span> 쓰레기 수 ÷ 컵 수
+                                                <span className="text-amber-600 block pl-2 font-medium">* 반납된 컵 한 개당 평균적으로 얼마나 많은 쓰레기가 버려졌는지</span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+                            </div>
+                        </section>
+
+                    </main>
+                    
+                    {/* Footer Block */}
+                    <footer className="bg-white border-t border-slate-200 h-14 mt-12 w-full px-4">
+                        <div className="max-w-6xl mx-auto w-full h-full flex items-center justify-between text-xs text-slate-500">
+                            <div>
+                                © 2026 Eco-Cycle Analytics System | 동기화: 원격 구글 스프레드시트연동완료
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <span>System Status: <span className="text-emerald-600 font-bold">Optimal</span></span>
+                                <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
+                            </div>
+                        </div>
+                    </footer>
+
+                </div>
+            );
+        }
+
+        // --- Render Root ---
+        const root = ReactDOM.createRoot(document.getElementById("root"));
+        root.render(<App />);
+    </script>
+</body>
+</html>
